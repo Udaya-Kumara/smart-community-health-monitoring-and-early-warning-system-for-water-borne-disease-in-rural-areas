@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Health Monitoring Portal{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% include 'partials/flash_messages.html' %}
+  <div class="loader-overlay" id="pageLoader"><div class="spinner"></div></div>
+
+  <div class="app-shell">
+    {% include 'partials/sidebar.html' %}
+    <div class="main-area">
+      {% include 'partials/topbar.html' %}
+      <div class="page-content">
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Simple loading indicator for navigations/form submits
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('form').forEach(f => {
+        f.addEventListener('submit', () => document.getElementById('pageLoader').classList.add('active'));
+      });
+      const toggle = document.getElementById('sidebarToggle');
+      if (toggle) {
+        toggle.addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+      }
+      if (window.innerWidth <= 900 && toggle) toggle.style.display = 'inline-flex';
+    });
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

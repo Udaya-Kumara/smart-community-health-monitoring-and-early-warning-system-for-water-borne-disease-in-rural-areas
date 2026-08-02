@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Health Monitoring Portal{% endblock %}
+{% block topbar_title %}Dashboard Overview{% endblock %}
+
+{% block content %}
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-icon blue"><i class="fa-solid fa-notes-medical"></i></div>
+    <div><div class="kpi-value">{{ kpis.total_cases }}</div><div class="kpi-label">Total Cases Reported</div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-icon red"><i class="fa-solid fa-virus"></i></div>
+    <div><div class="kpi-value">{{ kpis.confirmed }}</div><div class="kpi-label">Confirmed Cases</div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-icon green"><i class="fa-solid fa-hand-holding-heart"></i></div>
+    <div><div class="kpi-value">{{ kpis.recovered }}</div><div class="kpi-label">Recovered</div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-icon amber"><i class="fa-solid fa-map-pin"></i></div>
+    <div><div class="kpi-value">{{ kpis.villages_affected }}</div><div class="kpi-label">Villages Affected</div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-icon blue"><i class="fa-solid fa-disease"></i></div>
+    <div><div class="kpi-value">{{ kpis.active_diseases }}</div><div class="kpi-label">Diseases Tracked</div></div>
+  </div>
+</div>
+
+<div class="dash-split">
+  <div class="card chart-card">
+    <h3><i class="fa-solid fa-chart-line" style="color:var(--color-primary);"></i> Monthly Case Trend</h3>
+    <canvas id="trendChart" height="110"></canvas>
+  </div>
+  <div class="card chart-card">
+    <h3><i class="fa-solid fa-chart-pie" style="color:var(--color-accent);"></i> Disease-wise Distribution</h3>
+    <canvas id="diseaseChart" height="110"></canvas>
+  </div>
+</div>
+
+<div class="dash-split-even">
+  <div class="card chart-card">
+    <h3><i class="fa-solid fa-chart-column" style="color:var(--color-primary);"></i> Top Villages by Case Count</h3>
+    <canvas id="villageChart" height="140"></canvas>
+  </div>
+
+  <div class="card chart-card">
+    <h3><i class="fa-solid fa-city" style="color:var(--color-accent);"></i> District-wise Summary</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>District</th><th>Total</th><th>Confirmed</th><th>Recovered</th><th>Deceased</th></tr></thead>
+        <tbody>
+          {% for d in district_counts %}
+          <tr>
+            <td>{{ d.district_name }}</td>
+            <td>{{ d.case_count }}</td>
+            <td>{{ d.confirmed }}</td>
+            <td>{{ d.recovered }}</td>
+            <td>{{ d.deceased }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card chart-card" style="margin-top:20px;">
+  <h3><i class="fa-solid fa-clock" style="color:var(--color-primary);"></i> Recently Reported Cases</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Patient</th><th>Disease</th><th>Village</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody>
+        {% for c in recent_cases %}
+        <tr>
+          <td>{{ c.patient_name }}</td>
+          <td>{{ c.disease_name }}</td>
+          <td>{{ c.village_name }}</td>
+          <td><span class="status-pill status-{{ c.case_status }}">{{ c.case_status }}</span></td>
+          <td>{{ c.case_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script> -->
+<script>
+  const chartData = {{ chart_data | safe }};
+
+  new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: chartData.trend_labels,
+      datasets: [{
+        label: 'Cases',
+        data: chartData.trend_values,
+        borderColor: '#0b4f8a',
+        backgroundColor: 'rgba(11,79,138,0.08)',
+        fill: true,
+        tension: 0.35,
+        pointBackgroundColor: '#0b4f8a',
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  new Chart(document.getElementById('diseaseChart'), {
+    type: 'doughnut',
+    data: {
+      labels: chartData.disease_labels,
+      datasets: [{
+        data: chartData.disease_values,
+        backgroundColor: ['#0b4f8a','#12875a','#b9770e','#c0392b','#3d8bcf','#4fb989','#8e6bb8','#d17a3f','#5a6b7a'],
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } } }
+  });
+
+  new Chart(document.getElementById('villageChart'), {
+    type: 'bar',
+    data: {
+      labels: chartData.village_labels,
+      datasets: [{
+        label: 'Cases',
+        data: chartData.village_values,
+        backgroundColor: '#12875a',
+        borderRadius: 6,
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+</script>
+{% endblock %}

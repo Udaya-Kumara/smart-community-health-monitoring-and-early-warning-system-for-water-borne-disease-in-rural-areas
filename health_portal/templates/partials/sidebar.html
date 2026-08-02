@@ -1,0 +1,43 @@
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+    <div class="brand-text">
+      <strong>Health Monitor</strong>
+      <span>Govt. Health Portal</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">Main</div>
+    <a href="{{ url_for('dashboard.index') }}" class="nav-item {{ 'active' if request.endpoint == 'dashboard.index' }}">
+      <i class="fa-solid fa-gauge-high"></i> Dashboard
+    </a>
+    <a href="{{ url_for('records.list_records') }}" class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('records.') }}"><i class="fa-solid fa-notes-medical"></i> Disease Records</a>
+    <a href="{{ url_for('reports.village_report') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.village_report' }}">
+      <i class="fa-solid fa-map-location-dot"></i> Village-wise Stats
+    </a>
+    <a href="{{ url_for('reports.district_report') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.district_report' }}">
+      <i class="fa-solid fa-city"></i> District Reports
+    </a>
+
+    <div class="sidebar-section-label">Analytics</div>
+    <a href="{{ url_for('reports.disease_trends') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.disease_trends' }}">
+      <i class="fa-solid fa-chart-line"></i> Disease Trends
+    </a>
+    <a href="#" class="nav-item"><i class="fa-solid fa-file-export"></i> Export Reports</a>
+
+    {% if session.role_name == 'Admin' %}
+    <div class="sidebar-section-label">Administration</div>
+    <a href="{{ url_for('users.list_users') }}" class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('users.') }}">
+      <i class="fa-solid fa-users-gear"></i> Manage Users
+    </a>
+    <a href="{{ url_for('audit.list_logs') }}" class="nav-item {{ 'active' if request.endpoint == 'audit.list_logs' }}">
+      <i class="fa-solid fa-clock-rotate-left"></i> Audit Log
+    </a>
+    {% endif %}
+  </nav>
+
+  <div class="sidebar-footer">
+    &copy; 2026 Directorate of Public Health<br>MCA Final Year Project
+  </div>
+</aside>

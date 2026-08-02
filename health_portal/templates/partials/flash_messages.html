@@ -1,0 +1,21 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-stack" id="flashStack">
+    {% for category, message in messages %}
+      <div class="flash-msg flash-{{ category }}">
+        {% if category == 'success' %}<i class="fa-solid fa-circle-check"></i>
+        {% elif category == 'danger' %}<i class="fa-solid fa-circle-exclamation"></i>
+        {% elif category == 'warning' %}<i class="fa-solid fa-triangle-exclamation"></i>
+        {% else %}<i class="fa-solid fa-circle-info"></i>{% endif %}
+        <span>{{ message }}</span>
+      </div>
+    {% endfor %}
+  </div>
+  <script>
+    setTimeout(() => {
+      const el = document.getElementById('flashStack');
+      if (el) { el.style.transition = 'opacity 0.4s ease'; el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }
+    }, 4000);
+  </script>
+  {% endif %}
+{% endwith %}

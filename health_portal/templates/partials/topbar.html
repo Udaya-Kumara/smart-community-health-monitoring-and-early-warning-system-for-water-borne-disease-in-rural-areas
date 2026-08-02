@@ -1,0 +1,21 @@
+<header class="topbar">
+  <div style="display:flex; align-items:center; gap:14px;">
+    <button id="sidebarToggle" class="btn btn-outline" style="display:none; padding:8px 10px;">
+      <i class="fa-solid fa-bars"></i>
+    </button>
+    <div class="topbar-title">{% block topbar_title %}Dashboard{% endblock %}</div>
+  </div>
+  <div class="topbar-right">
+    <i class="fa-regular fa-bell" style="color:var(--color-text-muted); font-size:16px;"></i>
+    <div class="topbar-user">
+      <div class="avatar">{{ session.full_name[:1] if session.full_name else 'U' }}</div>
+      <div class="user-meta">
+        <strong>{{ session.full_name or 'User' }}</strong>
+        <span class="badge-role">{{ session.role_name or '' }}</span>
+      </div>
+    </div>
+    <a href="{{ url_for('auth.logout') }}" class="btn btn-outline" style="padding:8px 12px;">
+      <i class="fa-solid fa-right-from-bracket"></i> Logout
+    </a>
+  </div>
+</header>

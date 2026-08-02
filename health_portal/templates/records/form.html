@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if mode == 'edit' else 'Report' }} Case — Health Monitoring Portal{% endblock %}
+{% block topbar_title %}{{ 'Edit Case Record' if mode == 'edit' else 'Report New Case' }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 720px; margin: 0 auto;">
+  <div class="card-body">
+    <form method="POST" novalidate>
+      {{ form.hidden_tag() }}
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Disease</label>
+          {{ form.disease_id(class="form-control") }}
+          {% for err in form.disease_id.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Village</label>
+          {{ form.village_id(class="form-control") }}
+          {% for err in form.village_id.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Patient Name</label>
+        {{ form.patient_name(class="form-control", placeholder="Full name of patient") }}
+        {% for err in form.patient_name.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Age</label>
+          {{ form.patient_age(class="form-control", placeholder="Years") }}
+          {% for err in form.patient_age.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          {{ form.patient_gender(class="form-control") }}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Case Status</label>
+          {{ form.case_status(class="form-control") }}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Case Date</label>
+        {{ form.case_date(class="form-control", placeholder="YYYY-MM-DD", type="date") }}
+        {% for err in form.case_date.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Remarks (optional)</label>
+        {{ form.remarks(class="form-control", placeholder="Additional notes...") }}
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:8px;">
+        <button type="submit" class="btn btn-accent">
+          <i class="fa-solid fa-floppy-disk"></i> {{ 'Save Changes' if mode == 'edit' else 'Submit Case Report' }}
+        </button>
+        <a href="{{ url_for('records.list_records') }}" class="btn btn-outline">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

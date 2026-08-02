@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if mode == 'edit' else 'Add' }} User — Health Monitoring Portal{% endblock %}
+{% block topbar_title %}{{ 'Edit User' if mode == 'edit' else 'Add New User' }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 680px; margin: 0 auto;">
+  <div class="card-body">
+    <form method="POST" novalidate>
+      {{ form.hidden_tag() }}
+
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        {{ form.full_name(class="form-control", placeholder="Full name") }}
+        {% for err in form.full_name.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+
+      {% if mode == 'add' %}
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          {{ form.username(class="form-control", placeholder="Login username") }}
+          {% for err in form.username.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          {{ form.email(class="form-control", placeholder="name@example.com") }}
+          {% for err in form.email.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          {{ form.password(class="form-control", placeholder="Minimum 8 characters") }}
+          {% for err in form.password.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm Password</label>
+          {{ form.confirm_password(class="form-control", placeholder="Re-enter password") }}
+          {% for err in form.confirm_password.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        {{ form.email(class="form-control", placeholder="name@example.com") }}
+        {% for err in form.email.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+      <p style="font-size:12px; color:var(--color-text-muted); margin-top:-8px;">
+        Username: <strong>{{ user.username }}</strong> (cannot be changed).
+        Use "Reset Password" from the user list to change the password.
+      </p>
+      {% endif %}
+
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          {{ form.role_id(class="form-control") }}
+        </div>
+        <div class="form-group">
+          <label class="form-label">District <span style="font-weight:400; color:var(--color-text-muted);">(for District Officer)</span></label>
+          {{ form.district_id(class="form-control") }}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Village <span style="font-weight:400; color:var(--color-text-muted);">(for Health Worker)</span></label>
+          {{ form.village_id(class="form-control") }}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Phone (optional)</label>
+        {{ form.phone(class="form-control", placeholder="10-digit mobile number") }}
+        {% for err in form.phone.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:8px;">
+        <button type="submit" class="btn btn-accent">
+          <i class="fa-solid fa-floppy-disk"></i> {{ 'Save Changes' if mode == 'edit' else 'Create User' }}
+        </button>
+        <a href="{{ url_for('users.list_users') }}" class="btn btn-outline">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

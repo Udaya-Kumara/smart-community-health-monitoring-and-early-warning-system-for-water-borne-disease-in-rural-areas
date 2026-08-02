@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Village-wise Report — Health Monitoring Portal{% endblock %}
+{% block topbar_title %}Village-wise Disease Statistics{% endblock %}
+
+{% block content %}
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-icon blue"><i class="fa-solid fa-map-pin"></i></div>
+    <div><div class="kpi-value">{{ totals.villages }}</div><div class="kpi-label">Villages in View</div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-icon amber"><i class="fa-solid fa-notes-medical"></i></div>
+    <div><div class="kpi-value">{{ totals.total_cases }}</div><div class="kpi-label">Total Cases</div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-icon red"><i class="fa-solid fa-virus"></i></div>
+    <div><div class="kpi-value">{{ totals.confirmed }}</div><div class="kpi-label">Confirmed</div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-icon green"><i class="fa-solid fa-skull"></i></div>
+    <div><div class="kpi-value">{{ totals.deceased }}</div><div class="kpi-label">Deceased</div></div>
+  </div>
+</div>
+
+<div class="card" style="padding:18px 20px; margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('reports.village_report') }}">
+    <div class="filter-grid">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">District</label>
+        <select name="district_id" class="form-control">
+          <option value="">All Districts</option>
+          {% for d in districts %}
+          <option value="{{ d.district_id }}" {{ 'selected' if args.get('district_id')|string == d.district_id|string }}>{{ d.district_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Disease</label>
+        <select name="disease_id" class="form-control">
+          <option value="">All Diseases</option>
+          {% for d in diseases %}
+          <option value="{{ d.disease_id }}" {{ 'selected' if args.get('disease_id')|string == d.disease_id|string }}>{{ d.disease_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">From</label>
+        <input type="date" name="date_from" class="form-control" value="{{ args.get('date_from', '') }}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">To</label>
+        <input type="date" name="date_to" class="form-control" value="{{ args.get('date_to', '') }}">
+      </div>
+      <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Apply</button>
+      <a href="{{ url_for('reports.village_report') }}" class="btn btn-outline"><i class="fa-solid fa-rotate-left"></i></a>
+      <div style="display:flex; gap:8px;">
+        <a href="{{ url_for('reports.village_report_export', fmt='pdf', **args.to_dict()) }}" class="btn btn-outline" title="Export PDF"><i class="fa-solid fa-file-pdf"></i></a>
+        <a href="{{ url_for('reports.village_report_export', fmt='excel', **args.to_dict()) }}" class="btn btn-outline" title="Export Excel"><i class="fa-solid fa-file-excel"></i></a>
+        <button type="button" class="btn btn-outline no-print" onclick="window.print()"><i class="fa-solid fa-print"></i></button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Village</th><th>District</th><th>Population</th><th>Total Cases</th>
+          <th>Confirmed</th><th>Recovered</th><th>Deceased</th><th>Cases / 1000 Pop.</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.village_name }}</td>
+          <td>{{ r.district_name }}</td>
+          <td>{{ "{:,}".format(r.population) }}</td>
+          <td><strong>{{ r.total_cases }}</strong></td>
+          <td>{{ r.confirmed }}</td>
+          <td>{{ r.recovered }}</td>
+          <td>{{ r.deceased }}</td>
+          <td>{{ r.cases_per_1000 or 0 }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center; padding:30px; color:var(--color-text-muted);">No data for the selected filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Manage Users — Health Monitoring Portal{% endblock %}
+{% block topbar_title %}User Management{% endblock %}
+
+{% block content %}
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+  <div style="color:var(--color-text-muted); font-size:13.5px;">
+    Showing <strong>{{ users|length }}</strong> of <strong>{{ total }}</strong> users
+  </div>
+  <a href="{{ url_for('users.add_user') }}" class="btn btn-accent">
+    <i class="fa-solid fa-user-plus"></i> Add New User
+  </a>
+</div>
+
+<div class="card" style="padding:18px 20px; margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('users.list_users') }}">
+    <div class="filter-grid">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Search</label>
+        <input type="text" name="search" class="form-control" placeholder="Name, username, or email..." value="{{ args.get('search', '') }}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Role</label>
+        <select name="role_id" class="form-control">
+          <option value="">All Roles</option>
+          {% for r in roles %}
+          <option value="{{ r.role_id }}" {{ 'selected' if args.get('role_id')|string == r.role_id|string }}>{{ r.role_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i></button>
+      <a href="{{ url_for('users.list_users') }}" class="btn btn-outline"><i class="fa-solid fa-rotate-left"></i></a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Scope</th><th>Phone</th><th>Status</th><th>Last Login</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.full_name }}</td>
+          <td>{{ u.username }}</td>
+          <td>{{ u.email }}</td>
+          <td><span class="badge-role">{{ u.role_name }}</span></td>
+          <td style="font-size:12.5px; color:var(--color-text-muted);">
+            {{ u.district_name or u.village_name or '—' }}
+          </td>
+          <td>{{ u.phone or '—' }}</td>
+          <td>
+            {% if u.is_active %}
+              <span class="status-pill status-Recovered">Active</span>
+            {% else %}
+              <span class="status-pill status-Deceased">Inactive</span>
+            {% endif %}
+          </td>
+          <td style="font-size:12px;">{{ u.last_login or 'Never' }}</td>
+          <td>
+            <div style="display:flex; gap:6px;">
+              <a href="{{ url_for('users.edit_user', user_id=u.user_id) }}" class="btn btn-outline" style="padding:6px 9px;" title="Edit">
+                <i class="fa-solid fa-pen"></i>
+              </a>
+              <a href="{{ url_for('users.reset_password_route', user_id=u.user_id) }}" class="btn btn-outline" style="padding:6px 9px;" title="Reset Password">
+                <i class="fa-solid fa-key"></i>
+              </a>
+              {% if u.username != session.username %}
+              <form method="POST" action="{{ url_for('users.toggle_active', user_id=u.user_id) }}" style="display:inline;"
+                    onsubmit="return confirm('{{ 'Deactivate' if u.is_active else 'Activate' }} this user?');">
+                <button type="submit" class="btn btn-outline" style="padding:6px 9px; color:{{ 'var(--color-danger)' if u.is_active else 'var(--color-accent)' }};"
+                        title="{{ 'Deactivate' if u.is_active else 'Activate' }}">
+                  <i class="fa-solid {{ 'fa-user-slash' if u.is_active else 'fa-user-check' }}"></i>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center; padding:30px; color:var(--color-text-muted);">No users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if total_pages > 1 %}
+<div style="display:flex; justify-content:center; gap:6px; margin-top:18px;">
+  {% for p in range(1, total_pages + 1) %}
+    <a href="{{ url_for('users.list_users', page=p, search=args.get('search',''), role_id=args.get('role_id','')) }}"
+       class="btn {{ 'btn-primary' if p == page else 'btn-outline' }}" style="padding:8px 13px; min-width:36px; justify-content:center;">
+      {{ p }}
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}
