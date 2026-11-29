@@ -25,6 +25,8 @@ CREATE TABLE districts (
     district_id   INT AUTO_INCREMENT PRIMARY KEY,
     district_name VARCHAR(100) NOT NULL UNIQUE,
     state_name    VARCHAR(100) NOT NULL DEFAULT 'N/A',
+    latitude      DECIMAL(10,6) DEFAULT NULL,
+    longitude     DECIMAL(10,6) DEFAULT NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 

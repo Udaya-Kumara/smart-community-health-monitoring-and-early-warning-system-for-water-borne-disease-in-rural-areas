@@ -1,43 +1,192 @@
 <aside class="sidebar" id="sidebar">
+
+  <!-- =========================
+       BRAND
+  ========================== -->
   <div class="sidebar-brand">
-    <div class="brand-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+    <div class="brand-icon">
+      <i class="fa-solid fa-heart-pulse"></i>
+    </div>
+
     <div class="brand-text">
       <strong>Health Monitor</strong>
       <span>Govt. Health Portal</span>
     </div>
   </div>
 
-  <nav class="sidebar-nav">
-    <div class="sidebar-section-label">Main</div>
-    <a href="{{ url_for('dashboard.index') }}" class="nav-item {{ 'active' if request.endpoint == 'dashboard.index' }}">
-      <i class="fa-solid fa-gauge-high"></i> Dashboard
-    </a>
-    <a href="{{ url_for('records.list_records') }}" class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('records.') }}"><i class="fa-solid fa-notes-medical"></i> Disease Records</a>
-    <a href="{{ url_for('reports.village_report') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.village_report' }}">
-      <i class="fa-solid fa-map-location-dot"></i> Village-wise Stats
-    </a>
-    <a href="{{ url_for('reports.district_report') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.district_report' }}">
-      <i class="fa-solid fa-city"></i> District Reports
-    </a>
 
-    <div class="sidebar-section-label">Analytics</div>
-    <a href="{{ url_for('reports.disease_trends') }}" class="nav-item {{ 'active' if request.endpoint == 'reports.disease_trends' }}">
-      <i class="fa-solid fa-chart-line"></i> Disease Trends
-    </a>
-    <a href="#" class="nav-item"><i class="fa-solid fa-file-export"></i> Export Reports</a>
+  <!-- =========================
+       NAVIGATION
+  ========================== -->
+  <nav class="sidebar-nav">
+
+
+    <!-- =====================================================
+         ADMIN
+         Admin handles only users and audit logs
+    ====================================================== -->
 
     {% if session.role_name == 'Admin' %}
-    <div class="sidebar-section-label">Administration</div>
-    <a href="{{ url_for('users.list_users') }}" class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('users.') }}">
-      <i class="fa-solid fa-users-gear"></i> Manage Users
-    </a>
-    <a href="{{ url_for('audit.list_logs') }}" class="nav-item {{ 'active' if request.endpoint == 'audit.list_logs' }}">
-      <i class="fa-solid fa-clock-rotate-left"></i> Audit Log
-    </a>
+
+      <div class="sidebar-section-label">Administration</div>
+
+      <!-- Manage Users -->
+      <a href="{{ url_for('users.list_users') }}"
+         class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('users.') }}">
+        <i class="fa-solid fa-users-gear"></i>
+        Manage Users
+      </a>
+
+      <!-- Audit Log -->
+      <a href="{{ url_for('audit.list_logs') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'audit.list_logs' }}">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        Audit Log
+      </a>
+
+
+    <!-- =====================================================
+         DISTRICT OFFICER
+    ====================================================== -->
+
+    {% elif session.role_name == 'District Officer' %}
+
+      <div class="sidebar-section-label">Main</div>
+
+      <!-- Dashboard -->
+      <a href="{{ url_for('dashboard.index') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'dashboard.index' }}">
+        <i class="fa-solid fa-gauge-high"></i>
+        Dashboard
+      </a>
+
+      <!-- Disease Records -->
+      <a href="{{ url_for('records.list_records') }}"
+         class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('records.') }}">
+        <i class="fa-solid fa-notes-medical"></i>
+        Disease Records
+      </a>
+
+      <!-- Village-wise Stats -->
+      <a href="{{ url_for('reports.village_report') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'reports.village_report' }}">
+        <i class="fa-solid fa-map-location-dot"></i>
+        Village-wise Stats
+      </a>
+
+      <!-- District Reports -->
+      <a href="{{ url_for('reports.district_report') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'reports.district_report' }}">
+        <i class="fa-solid fa-city"></i>
+        District Reports
+      </a>
+
+
+      <div class="sidebar-section-label">Analytics</div>
+
+      <!-- Disease Trends -->
+      <a href="{{ url_for('reports.disease_trends') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'reports.disease_trends' }}">
+        <i class="fa-solid fa-chart-line"></i>
+        Disease Trends
+      </a>
+
+      <!-- Export Reports -->
+      <a href="{{ url_for('records.export_excel') }}"
+         class="nav-item">
+        <i class="fa-solid fa-file-export"></i>
+        Export Reports
+      </a>
+
+
+    <!-- =====================================================
+         HEALTH WORKER
+    ====================================================== -->
+
+    {% elif session.role_name == 'Health Worker' %}
+
+      <div class="sidebar-section-label">Main</div>
+
+      <!-- Dashboard -->
+      <a href="{{ url_for('dashboard.index') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'dashboard.index' }}">
+        <i class="fa-solid fa-gauge-high"></i>
+        Dashboard
+      </a>
+
+      <!-- Disease Records -->
+      <a href="{{ url_for('records.list_records') }}"
+         class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('records.') }}">
+        <i class="fa-solid fa-notes-medical"></i>
+        Disease Records
+      </a>
+
+      <!-- Village-wise Stats -->
+      <a href="{{ url_for('reports.village_report') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'reports.village_report' }}">
+        <i class="fa-solid fa-map-location-dot"></i>
+        Village-wise Stats
+      </a>
+
+
+      <div class="sidebar-section-label">Analytics</div>
+
+      <!-- Disease Trends -->
+      <a href="{{ url_for('reports.disease_trends') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'reports.disease_trends' }}">
+        <i class="fa-solid fa-chart-line"></i>
+        Disease Trends
+      </a>
+
+
+    <!-- =====================================================
+         VIEWER
+    ====================================================== -->
+
+    {% elif session.role_name == 'Viewer' %}
+
+      <div class="sidebar-section-label">Main</div>
+
+      <!-- Dashboard -->
+      <a href="{{ url_for('dashboard.index') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'dashboard.index' }}">
+        <i class="fa-solid fa-gauge-high"></i>
+        Dashboard
+      </a>
+
+      <!-- Disease Records -->
+      <a href="{{ url_for('records.list_records') }}"
+         class="nav-item {{ 'active' if request.endpoint and request.endpoint.startswith('records.') }}">
+        <i class="fa-solid fa-notes-medical"></i>
+        Disease Records
+      </a>
+
+      <!-- Village-wise Stats -->
+      <a href="{{ url_for('reports.village_report') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'reports.village_report' }}">
+        <i class="fa-solid fa-map-location-dot"></i>
+        Village-wise Stats
+      </a>
+
+      <!-- District Reports -->
+      <a href="{{ url_for('reports.district_report') }}"
+         class="nav-item {{ 'active' if request.endpoint == 'reports.district_report' }}">
+        <i class="fa-solid fa-city"></i>
+        District Reports
+      </a>
+
     {% endif %}
+
   </nav>
 
+
+  <!-- =========================
+       FOOTER
+  ========================== -->
+
   <div class="sidebar-footer">
-    &copy; 2026 Directorate of Public Health<br>MCA Final Year Project
+    &copy; 2026 <br>
+    MCA Final Semester Project
   </div>
+
 </aside>

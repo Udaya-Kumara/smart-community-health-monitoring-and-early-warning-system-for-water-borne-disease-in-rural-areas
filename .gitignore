@@ -1,9 +1,36 @@
-venv/
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# Database files
 instance/
 *.db
 *.sqlite3
+
+# IDE settings
 .vscode/
+.idea/
+
+# Logs and temporary files
+*.log
 .DS_Store
+Thumbs.db
+
+# Generated reports
+reports/
+
+# Private uploads
+uploads/
+
+# Local database seed data
+health_portal/database/seed_data.sql

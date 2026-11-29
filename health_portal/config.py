@@ -9,7 +9,11 @@ from datetime import timedelta
 
 class Config:
     # --- Flask core ---
-    SECRET_KEY = os.environ.get("SECRET_KEY", "change-this-secret-key-in-production")
+    # SECRET_KEY = os.environ.get("SECRET_KEY", "change-this-secret-key-in-production")
+    SECRET_KEY = os.environ.get("SECRET_KEY")
+
+    if not SECRET_KEY:
+        raise RuntimeError("SECRET_KEY environment variable is required")
 
     # --- MySQL connection ---
     MYSQL_HOST = os.environ.get("MYSQL_HOST", "localhost")

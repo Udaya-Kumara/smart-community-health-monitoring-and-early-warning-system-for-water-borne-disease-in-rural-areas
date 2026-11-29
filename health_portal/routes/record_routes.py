@@ -79,16 +79,17 @@ def list_records():
 
 @records_bp.route("/add", methods=["GET", "POST"])
 @login_required
-@role_required("Admin", "District Officer", "Health Worker")
+@role_required("Health Worker")
 def add_record():
     form = DiseaseRecordForm()
     form.disease_id.choices = [(d["disease_id"], d["disease_name"]) for d in get_all_diseases()]
 
     villages = get_all_villages()
-    # Health Workers can only log cases for their own assigned village
-    if session.get("role_name") == "Health Worker" and session.get("village_id"):
-        villages = [v for v in villages if v["village_id"] == session["village_id"]]
-    form.village_id.choices = [(v["village_id"], f"{v['village_name']} ({v['district_name']})") for v in villages]
+
+    form.village_id.choices = [
+        (v["village_id"], f"{v['village_name']} ({v['district_name']})")
+        for v in villages
+    ]
 
     if form.validate_on_submit():
         try:
@@ -216,6 +217,7 @@ def verify_record_route(record_id):
 
 @records_bp.route("/export/excel")
 @login_required
+@role_required("Admin", "District Officer")
 def export_excel():
     filters = _filters_from_request()
     records = get_records(filters, limit=100000, offset=0)
@@ -239,6 +241,7 @@ def export_excel():
 
 @records_bp.route("/export/pdf")
 @login_required
+@role_required("Admin", "District Officer")
 def export_pdf():
     filters = _filters_from_request()
     records = get_records(filters, limit=100000, offset=0)

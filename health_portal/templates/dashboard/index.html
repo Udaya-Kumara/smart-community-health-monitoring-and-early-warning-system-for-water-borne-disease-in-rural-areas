@@ -1,139 +1,1626 @@
 {% extends "base.html" %}
+
 {% block title %}Dashboard — Health Monitoring Portal{% endblock %}
 {% block topbar_title %}Dashboard Overview{% endblock %}
 
-{% block content %}
 
-<div class="kpi-grid">
-  <div class="kpi-card">
-    <div class="kpi-icon blue"><i class="fa-solid fa-notes-medical"></i></div>
-    <div><div class="kpi-value">{{ kpis.total_cases }}</div><div class="kpi-label">Total Cases Reported</div></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-icon red"><i class="fa-solid fa-virus"></i></div>
-    <div><div class="kpi-value">{{ kpis.confirmed }}</div><div class="kpi-label">Confirmed Cases</div></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-icon green"><i class="fa-solid fa-hand-holding-heart"></i></div>
-    <div><div class="kpi-value">{{ kpis.recovered }}</div><div class="kpi-label">Recovered</div></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-icon amber"><i class="fa-solid fa-map-pin"></i></div>
-    <div><div class="kpi-value">{{ kpis.villages_affected }}</div><div class="kpi-label">Villages Affected</div></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-icon blue"><i class="fa-solid fa-disease"></i></div>
-    <div><div class="kpi-value">{{ kpis.active_diseases }}</div><div class="kpi-label">Diseases Tracked</div></div>
-  </div>
-</div>
+<!-- =========================================================
+     MAP STYLES
+========================================================= -->
 
-<div class="dash-split">
-  <div class="card chart-card">
-    <h3><i class="fa-solid fa-chart-line" style="color:var(--color-primary);"></i> Monthly Case Trend</h3>
-    <canvas id="trendChart" height="110"></canvas>
-  </div>
-  <div class="card chart-card">
-    <h3><i class="fa-solid fa-chart-pie" style="color:var(--color-accent);"></i> Disease-wise Distribution</h3>
-    <canvas id="diseaseChart" height="110"></canvas>
-  </div>
-</div>
+{% block extra_head %}
 
-<div class="dash-split-even">
-  <div class="card chart-card">
-    <h3><i class="fa-solid fa-chart-column" style="color:var(--color-primary);"></i> Top Villages by Case Count</h3>
-    <canvas id="villageChart" height="140"></canvas>
-  </div>
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
 
-  <div class="card chart-card">
-    <h3><i class="fa-solid fa-city" style="color:var(--color-accent);"></i> District-wise Summary</h3>
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead><tr><th>District</th><th>Total</th><th>Confirmed</th><th>Recovered</th><th>Deceased</th></tr></thead>
-        <tbody>
-          {% for d in district_counts %}
-          <tr>
-            <td>{{ d.district_name }}</td>
-            <td>{{ d.case_count }}</td>
-            <td>{{ d.confirmed }}</td>
-            <td>{{ d.recovered }}</td>
-            <td>{{ d.deceased }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
+<style>
 
-<div class="card chart-card" style="margin-top:20px;">
-  <h3><i class="fa-solid fa-clock" style="color:var(--color-primary);"></i> Recently Reported Cases</h3>
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead><tr><th>Patient</th><th>Disease</th><th>Village</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody>
-        {% for c in recent_cases %}
-        <tr>
-          <td>{{ c.patient_name }}</td>
-          <td>{{ c.disease_name }}</td>
-          <td>{{ c.village_name }}</td>
-          <td><span class="status-pill status-{{ c.case_status }}">{{ c.case_status }}</span></td>
-          <td>{{ c.case_date }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
+  /* ========================================================
+     KARNATAKA MAP
+  ======================================================== */
+
+  #karnatakaMap {
+    width: 100%;
+    height: 520px;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+
+  /* ========================================================
+     MAP LEGEND
+  ======================================================== */
+
+  .map-legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    font-size: 13px;
+  }
+
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+
+  /* ========================================================
+     MAP POPUP
+  ======================================================== */
+
+  .map-popup {
+    min-width: 180px;
+    line-height: 1.6;
+  }
+
+
+  .map-popup-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 5px;
+  }
+
+</style>
 
 {% endblock %}
 
+
+
+{% block content %}
+
+
+<!-- =========================================================
+     AI HIGH-RISK ALERTS
+     Shown only for the logged-in officer's own district
+========================================================= -->
+
+{% if risk_alerts %}
+
+<div
+  class="card"
+  style="
+    margin-bottom:20px;
+    border-left:5px solid #c0392b;
+  "
+>
+
+  <h3>
+
+    <i class="fa-solid fa-triangle-exclamation"></i>
+
+    AI Disease Risk Alerts
+
+  </h3>
+
+
+  {% for alert in risk_alerts %}
+
+  <div
+    style="
+      padding:14px;
+      margin-bottom:10px;
+      background:#fff5f5;
+      border-radius:8px;
+    "
+  >
+
+    <!-- Village -->
+
+    <strong>
+      {{ alert.village_name }}
+    </strong>
+
+
+    <!-- District + Disease -->
+
+    <div style="margin-top:5px;">
+
+      {{ alert.district_name }}
+      —
+      {{ alert.disease_name }}
+
+    </div>
+
+
+    <!-- Monthly Cases -->
+
+    <div style="margin-top:8px;">
+
+      Cases this month:
+
+      <strong>
+        {{ alert.monthly_cases }}
+      </strong>
+
+    </div>
+
+
+    <!-- Risk -->
+
+    <div
+      style="
+        margin-top:5px;
+        color:#c0392b;
+        font-weight:bold;
+      "
+    >
+
+      Risk Level:
+      {{ alert.risk_level }}
+
+    </div>
+
+  </div>
+
+  {% endfor %}
+
+</div>
+
+{% endif %}
+
+
+
+<!-- =========================================================
+     NEARBY DISTRICT WARNINGS
+
+     These are NOT HIGH-RISK alerts for this district.
+
+     They are warnings generated because another nearby
+     district has a HIGH-RISK disease situation.
+========================================================= -->
+
+{% if nearby_warnings %}
+
+<div
+  class="card"
+  style="
+    margin-bottom:20px;
+    border-left:5px solid #e67e22;
+  "
+>
+
+  <h3>
+
+    <i class="fa-solid fa-triangle-exclamation"></i>
+
+    Nearby District Warnings
+
+  </h3>
+
+
+  {% for warning in nearby_warnings %}
+
+  <div
+    style="
+      padding:16px;
+      margin-bottom:12px;
+      background:#fff8ed;
+      border-radius:8px;
+    "
+  >
+
+    <!-- Nearby District -->
+
+    <strong style="font-size:15px;">
+
+      {{ warning.nearby_district_name }}
+
+    </strong>
+
+
+    <div
+      style="
+        margin-top:5px;
+        color:var(--color-text-muted);
+        font-size:13px;
+      "
+    >
+
+      is near
+      {{ warning.source_district_name }}.
+
+    </div>
+
+
+    <!-- Disease -->
+
+    <div
+      style="
+        margin-top:10px;
+        font-weight:600;
+      "
+    >
+
+      Disease:
+
+      {{ warning.disease_name }}
+
+    </div>
+
+
+    <!-- Source District Cases -->
+
+    <div
+      style="
+        margin-top:5px;
+        font-size:13px;
+      "
+    >
+
+      Cases in
+      {{ warning.source_district_name }}:
+
+      <strong>
+        {{ warning.monthly_cases }}
+      </strong>
+
+    </div>
+
+
+    <!-- Warning Message -->
+
+    <div
+      style="
+        margin-top:12px;
+        line-height:1.6;
+        font-size:13.5px;
+      "
+    >
+
+      {{ warning.message }}
+
+    </div>
+
+
+    <!-- Distance -->
+
+    <div
+      style="
+        margin-top:10px;
+        color:var(--color-text-muted);
+        font-size:12px;
+      "
+    >
+
+      <i class="fa-solid fa-location-dot"></i>
+
+      Distance:
+
+      {{ warning.distance_km }} km
+
+    </div>
+
+  </div>
+
+  {% endfor %}
+
+</div>
+
+{% endif %}
+
+
+
+<!-- =========================================================
+     KARNATAKA DISEASE RISK MAP
+========================================================= -->
+
+<div
+  class="card"
+  style="margin-bottom:20px;"
+>
+
+  <h3>
+
+    <i
+      class="fa-solid fa-map-location-dot"
+      style="color:var(--color-primary);"
+    ></i>
+
+    Karnataka Disease Risk Map
+
+  </h3>
+
+
+  <p
+    style="
+      margin-top:6px;
+      color:var(--color-text-muted);
+      font-size:13px;
+    "
+  >
+
+    Interactive map showing disease monitoring locations
+    across Karnataka.
+
+  </p>
+
+
+  <!-- Interactive Map -->
+
+  <div
+    id="karnatakaMap"
+    style="margin-top:15px;"
+  ></div>
+
+
+  <!-- Map Legend -->
+
+  <div class="map-legend">
+
+    <div class="legend-item">
+
+      <span
+        class="legend-dot"
+        style="background:#12875a;"
+      ></span>
+
+      Low Risk
+
+    </div>
+
+
+    <div class="legend-item">
+
+      <span
+        class="legend-dot"
+        style="background:#e67e22;"
+      ></span>
+
+      Warning
+
+    </div>
+
+
+    <div class="legend-item">
+
+      <span
+        class="legend-dot"
+        style="background:#c0392b;"
+      ></span>
+
+      High Risk
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- =========================================================
+     KPI CARDS
+========================================================= -->
+
+<div class="kpi-grid">
+
+
+  <!-- Total Cases -->
+
+  <div class="kpi-card">
+
+    <div class="kpi-icon blue">
+
+      <i class="fa-solid fa-notes-medical"></i>
+
+    </div>
+
+
+    <div>
+
+      <div class="kpi-value">
+
+        {{ kpis.total_cases }}
+
+      </div>
+
+
+      <div class="kpi-label">
+
+        Total Cases Reported
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Confirmed -->
+
+  <div class="kpi-card">
+
+    <div class="kpi-icon red">
+
+      <i class="fa-solid fa-virus"></i>
+
+    </div>
+
+
+    <div>
+
+      <div class="kpi-value">
+
+        {{ kpis.confirmed }}
+
+      </div>
+
+
+      <div class="kpi-label">
+
+        Confirmed Cases
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Recovered -->
+
+  <div class="kpi-card">
+
+    <div class="kpi-icon green">
+
+      <i class="fa-solid fa-hand-holding-heart"></i>
+
+    </div>
+
+
+    <div>
+
+      <div class="kpi-value">
+
+        {{ kpis.recovered }}
+
+      </div>
+
+
+      <div class="kpi-label">
+
+        Recovered
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Villages -->
+
+  <div class="kpi-card">
+
+    <div class="kpi-icon amber">
+
+      <i class="fa-solid fa-map-pin"></i>
+
+    </div>
+
+
+    <div>
+
+      <div class="kpi-value">
+
+        {{ kpis.villages_affected }}
+
+      </div>
+
+
+      <div class="kpi-label">
+
+        Villages Affected
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Diseases -->
+
+  <div class="kpi-card">
+
+    <div class="kpi-icon blue">
+
+      <i class="fa-solid fa-disease"></i>
+
+    </div>
+
+
+    <div>
+
+      <div class="kpi-value">
+
+        {{ kpis.active_diseases }}
+
+      </div>
+
+
+      <div class="kpi-label">
+
+        Diseases Tracked
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+</div>
+
+
+
+<!-- =========================================================
+     MONTHLY TREND + DISEASE DISTRIBUTION
+========================================================= -->
+
+<div class="dash-split">
+
+
+  <!-- Monthly Trend -->
+
+  <div class="card chart-card">
+
+    <h3>
+
+      <i
+        class="fa-solid fa-chart-line"
+        style="color:var(--color-primary);"
+      ></i>
+
+      Monthly Case Trend
+
+    </h3>
+
+
+    <canvas
+      id="trendChart"
+      height="110"
+    ></canvas>
+
+  </div>
+
+
+
+  <!-- Disease Distribution -->
+
+  <div class="card chart-card">
+
+    <h3>
+
+      <i
+        class="fa-solid fa-chart-pie"
+        style="color:var(--color-accent);"
+      ></i>
+
+      Disease-wise Distribution
+
+    </h3>
+
+
+    <canvas
+      id="diseaseChart"
+      height="110"
+    ></canvas>
+
+  </div>
+
+
+</div>
+
+
+
+<!-- =========================================================
+     VILLAGE CHART + DISTRICT SUMMARY
+========================================================= -->
+
+<div class="dash-split-even">
+
+
+  <!-- Top Villages -->
+
+  <div class="card chart-card">
+
+    <h3>
+
+      <i
+        class="fa-solid fa-chart-column"
+        style="color:var(--color-primary);"
+      ></i>
+
+      Top Villages by Case Count
+
+    </h3>
+
+
+    <canvas
+      id="villageChart"
+      height="140"
+    ></canvas>
+
+  </div>
+
+
+
+  <!-- District Summary -->
+
+  <div class="card chart-card">
+
+    <h3>
+
+      <i
+        class="fa-solid fa-city"
+        style="color:var(--color-accent);"
+      ></i>
+
+      District-wise Summary
+
+    </h3>
+
+
+    <div class="table-wrap">
+
+      <table class="data-table">
+
+        <thead>
+
+          <tr>
+
+            <th>District</th>
+
+            <th>Total</th>
+
+            <th>Confirmed</th>
+
+            <th>Recovered</th>
+
+            <th>Deceased</th>
+
+          </tr>
+
+        </thead>
+
+
+        <tbody>
+
+          {% for d in district_counts %}
+
+          <tr>
+
+            <td>
+
+              {{ d.district_name }}
+
+            </td>
+
+
+            <td>
+
+              {{ d.case_count }}
+
+            </td>
+
+
+            <td>
+
+              {{ d.confirmed }}
+
+            </td>
+
+
+            <td>
+
+              {{ d.recovered }}
+
+            </td>
+
+
+            <td>
+
+              {{ d.deceased }}
+
+            </td>
+
+          </tr>
+
+          {% endfor %}
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+  </div>
+
+
+</div>
+
+
+
+<!-- =========================================================
+     RECENTLY REPORTED CASES
+========================================================= -->
+
+<div
+  class="card chart-card"
+  style="margin-top:20px;"
+>
+
+  <h3>
+
+    <i
+      class="fa-solid fa-clock"
+      style="color:var(--color-primary);"
+    ></i>
+
+    Recently Reported Cases
+
+  </h3>
+
+
+  <div class="table-wrap">
+
+    <table class="data-table">
+
+      <thead>
+
+        <tr>
+
+          <th>Patient</th>
+
+          <th>Disease</th>
+
+          <th>Village</th>
+
+          <th>Status</th>
+
+          <th>Date</th>
+
+        </tr>
+
+      </thead>
+
+
+      <tbody>
+
+        {% for c in recent_cases %}
+
+        <tr>
+
+          <td>
+
+            {{ c.patient_name }}
+
+          </td>
+
+
+          <td>
+
+            {{ c.disease_name }}
+
+          </td>
+
+
+          <td>
+
+            {{ c.village_name }}
+
+          </td>
+
+
+          <td>
+
+            <span
+              class="status-pill status-{{ c.case_status }}"
+            >
+
+              {{ c.case_status }}
+
+            </span>
+
+          </td>
+
+
+          <td>
+
+            {{ c.case_date }}
+
+          </td>
+
+        </tr>
+
+        {% endfor %}
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+</div>
+
+
+{% endblock %}
+
+
+
+<!-- =========================================================
+     SCRIPTS
+========================================================= -->
+
 {% block extra_scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script> -->
+
+<!-- =========================================================
+     LEAFLET JS
+========================================================= -->
+
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+></script>
+
+
+<!-- =========================================================
+     CHART.JS
+========================================================= -->
+
+<script
+  src="https://cdn.jsdelivr.net/npm/chart.js"
+></script>
+
+
 <script>
-  const chartData = {{ chart_data | safe }};
 
-  new Chart(document.getElementById('trendChart'), {
-    type: 'line',
-    data: {
-      labels: chartData.trend_labels,
-      datasets: [{
-        label: 'Cases',
-        data: chartData.trend_values,
-        borderColor: '#0b4f8a',
-        backgroundColor: 'rgba(11,79,138,0.08)',
-        fill: true,
-        tension: 0.35,
-        pointBackgroundColor: '#0b4f8a',
-      }]
-    },
-    options: { responsive: true, plugins: { legend: { display: false } } }
-  });
 
-  new Chart(document.getElementById('diseaseChart'), {
-    type: 'doughnut',
-    data: {
-      labels: chartData.disease_labels,
-      datasets: [{
-        data: chartData.disease_values,
-        backgroundColor: ['#0b4f8a','#12875a','#b9770e','#c0392b','#3d8bcf','#4fb989','#8e6bb8','#d17a3f','#5a6b7a'],
-      }]
-    },
-    options: { responsive: true, plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } } }
-  });
+  /* ========================================================
+     KARNATAKA DISTRICT DATA FROM FLASK
+  ======================================================== */
 
-  new Chart(document.getElementById('villageChart'), {
-    type: 'bar',
-    data: {
-      labels: chartData.village_labels,
-      datasets: [{
-        label: 'Cases',
-        data: chartData.village_values,
-        backgroundColor: '#12875a',
-        borderRadius: 6,
-      }]
-    },
-    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-  });
+  const karnatakaDistricts =
+    {{ karnataka_districts | tojson }};
+
+
+
+  /* ========================================================
+     KARNATAKA INTERACTIVE MAP
+  ======================================================== */
+
+  const karnatakaMap = L.map(
+    "karnatakaMap"
+  ).setView(
+    [15.3173, 75.7139],
+    7
+  );
+
+
+
+  /* ========================================================
+     OPENSTREETMAP BASE LAYER
+  ======================================================== */
+
+  L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+      maxZoom: 18,
+
+      attribution:
+        "&copy; OpenStreetMap contributors"
+    }
+  ).addTo(karnatakaMap);
+
+
+
+  /* ========================================================
+     LOAD KARNATAKA DISTRICT BOUNDARIES
+  ======================================================== */
+
+  fetch(
+    "{{ url_for(
+      'static',
+      filename='map/karnataka_districts.geojson'
+    ) }}"
+  )
+
+  .then(
+    response => {
+
+      if (!response.ok) {
+
+        throw new Error(
+          "GeoJSON file could not be loaded."
+        );
+
+      }
+
+      return response.json();
+
+    }
+  )
+
+  .then(
+    data => {
+
+      L.geoJSON(
+        data,
+        {
+
+          style: {
+
+            color: "#0b4f8a",
+
+            weight: 1,
+
+            fillColor: "#dceaf5",
+
+            fillOpacity: 0.35
+
+          },
+
+
+          onEachFeature:
+            function(
+              feature,
+              layer
+            ) {
+
+              const properties =
+                feature.properties || {};
+
+
+              const districtName = properties.DISTRICT ||
+                properties.district ||
+                properties.DISTRICT_NAME ||
+                properties.NAME ||
+                properties.name ||
+                properties.dtname ||
+                "Karnataka District";
+
+
+              layer.bindTooltip(
+
+                districtName,
+
+                {
+                  sticky: true
+                }
+
+              );
+
+
+              /*
+               * Highlight district boundary
+               * when mouse enters.
+               */
+
+              layer.on(
+                "mouseover",
+                function() {
+
+                  layer.setStyle({
+
+                    weight: 2,
+
+                    fillOpacity: 0.55
+
+                  });
+
+                }
+              );
+
+
+              /*
+               * Restore boundary when
+               * mouse leaves.
+               */
+
+              layer.on(
+                "mouseout",
+                function() {
+
+                  layer.setStyle({
+
+                    weight: 1,
+
+                    fillOpacity: 0.35
+
+                  });
+
+                }
+              );
+
+            }
+
+        }
+
+      ).addTo(karnatakaMap);
+
+    }
+  )
+
+  .catch(
+    error => {
+
+      console.error(
+        "Unable to load Karnataka GeoJSON:",
+        error
+      );
+
+    }
+  );
+
+
+
+  /* ========================================================
+     ADD DISTRICT MARKERS WITH AI RISK COLORS
+  ======================================================== */
+
+  karnatakaDistricts.forEach(
+    function(district) {
+
+      /*
+       * Ignore districts without coordinates.
+       */
+
+      if (
+        district.latitude === null ||
+        district.longitude === null
+      ) {
+        return;
+      }
+
+
+      const latitude =
+        parseFloat(district.latitude);
+
+
+      const longitude =
+        parseFloat(district.longitude);
+
+
+      /* ====================================================
+         DETERMINE MARKER COLOR
+      ==================================================== */
+
+      let markerColor = "#12875a";   // GREEN
+      let riskText = "LOW";
+
+
+      /*
+       * HIGH-RISK DISTRICT
+       */
+
+      if (district.risk_level === "HIGH") {
+
+        markerColor = "#c0392b";
+
+        riskText = "HIGH";
+
+      }
+
+
+      /*
+       * NEARBY DISTRICT WARNING
+       */
+
+      else if (district.risk_level === "WARNING") {
+
+        markerColor = "#e67e22";
+
+        riskText = "WARNING";
+
+      }
+
+
+      /* ====================================================
+         CREATE DISTRICT MARKER
+      ==================================================== */
+
+      const marker =
+        L.circleMarker(
+          [
+            latitude,
+            longitude
+          ],
+          {
+
+            radius:
+              district.risk_level === "HIGH"
+                ? 10
+                : 7,
+
+            color: markerColor,
+
+            fillColor: markerColor,
+
+            fillOpacity: 0.9,
+
+            weight: 2
+
+          }
+        );
+
+
+      /* ====================================================
+         CREATE POPUP CONTENT
+      ==================================================== */
+
+      let popupContent = `
+
+        <div class="map-popup">
+
+          <div class="map-popup-title">
+
+            ${district.district_name}
+
+          </div>
+
+          <div>
+
+            <strong>Risk Level:</strong>
+
+            <span
+              style="
+                color:${markerColor};
+                font-weight:bold;
+              "
+            >
+
+              ${riskText}
+
+            </span>
+
+          </div>
+
+      `;
+
+
+      /* ====================================================
+         HIGH-RISK INFORMATION
+      ==================================================== */
+
+      if (district.risk_level === "HIGH") {
+
+        popupContent += `
+
+          <div>
+
+            <strong>Disease:</strong>
+
+            ${district.disease_name || "N/A"}
+
+          </div>
+
+
+          <div>
+
+            <strong>Village:</strong>
+
+            ${district.village_name || "N/A"}
+
+          </div>
+
+
+          <div>
+
+            <strong>Cases this month:</strong>
+
+            ${district.monthly_cases}
+
+          </div>
+
+        `;
+
+      }
+
+
+      /* ====================================================
+         NEARBY WARNING INFORMATION
+      ==================================================== */
+
+      else if (
+        district.risk_level === "WARNING"
+      ) {
+
+        popupContent += `
+
+          <div>
+
+            <strong>Related Disease:</strong>
+
+            ${district.disease_name || "N/A"}
+
+          </div>
+
+
+          <div>
+
+            <strong>Cases in affected district:</strong>
+
+            ${district.monthly_cases}
+
+          </div>
+
+
+          <div>
+
+            <strong>Affected District:</strong>
+
+            ${district.source_district_name || "N/A"}
+
+          </div>
+
+        `;
+
+
+        if (
+          district.distance_km !== null &&
+          district.distance_km !== undefined
+        ) {
+
+          popupContent += `
+
+            <div>
+
+              <strong>Distance:</strong>
+
+              ${district.distance_km} km
+
+            </div>
+
+          `;
+
+        }
+
+      }
+
+
+      /* ====================================================
+         LOW-RISK INFORMATION
+      ==================================================== */
+
+      else {
+
+        popupContent += `
+
+          <div
+            style="
+              margin-top:4px;
+              color:#12875a;
+            "
+          >
+
+            No current AI risk warning
+
+          </div>
+
+        `;
+
+      }
+
+
+      popupContent += `
+
+        </div>
+
+      `;
+
+
+      /* ====================================================
+         ATTACH POPUP
+      ==================================================== */
+
+      marker.bindPopup(
+        popupContent
+      );
+
+
+      /* ====================================================
+         ADD MARKER TO MAP
+      ==================================================== */
+
+      marker.addTo(
+        karnatakaMap
+      );
+
+    }
+  );
+
+
+  /* ========================================================
+     FIT MAP TO KARNATAKA
+  ======================================================== */
+
+  karnatakaMap.fitBounds(
+    [
+      [11.5, 74.0],
+      [18.5, 78.7]
+    ]
+  );
+
+
+
+  /* ========================================================
+     CHART DATA FROM FLASK
+  ======================================================== */
+
+  const chartData =
+    {{ chart_data | safe }};
+
+
+
+  /* ========================================================
+     MONTHLY CASE TREND
+  ======================================================== */
+
+  new Chart(
+
+    document.getElementById(
+      "trendChart"
+    ),
+
+    {
+
+      type: "line",
+
+
+      data: {
+
+        labels:
+          chartData.trend_labels,
+
+
+        datasets: [
+
+          {
+
+            label: "Cases",
+
+
+            data:
+              chartData.trend_values,
+
+
+            borderColor:
+              "#0b4f8a",
+
+
+            backgroundColor:
+              "rgba(11,79,138,0.08)",
+
+
+            fill: true,
+
+
+            tension: 0.35,
+
+
+            pointBackgroundColor:
+              "#0b4f8a"
+
+          }
+
+        ]
+
+      },
+
+
+      options: {
+
+        responsive: true,
+
+
+        plugins: {
+
+          legend: {
+
+            display: false
+
+          }
+
+        }
+
+      }
+
+    }
+
+  );
+
+
+
+  /* ========================================================
+     DISEASE-WISE DISTRIBUTION
+  ======================================================== */
+
+  new Chart(
+
+    document.getElementById(
+      "diseaseChart"
+    ),
+
+    {
+
+      type: "doughnut",
+
+
+      data: {
+
+        labels:
+          chartData.disease_labels,
+
+
+        datasets: [
+
+          {
+
+            data:
+              chartData.disease_values,
+
+
+            backgroundColor: [
+
+              "#0b4f8a",
+
+              "#12875a",
+
+              "#b9770e",
+
+              "#c0392b",
+
+              "#3d8bcf",
+
+              "#4fb989",
+
+              "#8e6bb8",
+
+              "#d17a3f",
+
+              "#5a6b7a"
+
+            ]
+
+          }
+
+        ]
+
+      },
+
+
+      options: {
+
+        responsive: true,
+
+
+        plugins: {
+
+          legend: {
+
+            position: "right",
+
+
+            labels: {
+
+              boxWidth: 12,
+
+
+              font: {
+
+                size: 11
+
+              }
+
+            }
+
+          }
+
+        }
+
+      }
+
+    }
+
+  );
+
+
+
+  /* ========================================================
+     TOP VILLAGES
+  ======================================================== */
+
+  new Chart(
+
+    document.getElementById(
+      "villageChart"
+    ),
+
+    {
+
+      type: "bar",
+
+
+      data: {
+
+        labels:
+          chartData.village_labels,
+
+
+        datasets: [
+
+          {
+
+            label: "Cases",
+
+
+            data:
+              chartData.village_values,
+
+
+            backgroundColor:
+              "#12875a",
+
+
+            borderRadius: 6
+
+          }
+
+        ]
+
+      },
+
+
+      options: {
+
+        responsive: true,
+
+
+        plugins: {
+
+          legend: {
+
+            display: false
+
+          }
+
+        },
+
+
+        scales: {
+
+          y: {
+
+            beginAtZero: true
+
+          }
+
+        }
+
+      }
+
+    }
+
+  );
+
+
 </script>
+
 {% endblock %}
