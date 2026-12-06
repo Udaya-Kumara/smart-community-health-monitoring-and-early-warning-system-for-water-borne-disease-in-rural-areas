@@ -11,9 +11,23 @@ from flask import current_app, g
 _pool = None
 
 
+
 def init_pool(app):
-    """Create the connection pool once, at app startup."""
+    """Create the secure TiDB connection pool once, at app startup."""
     global _pool
+
+    import os
+
+    # Locate the CA certificate inside health_portal/certs/
+    ca_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "certs",
+        "tidb-ca.pem"
+    )
+
+    if not os.path.isfile(ca_path):
+        raise FileNotFoundError(f"TiDB CA certificate not found: {ca_path}")
+
     _pool = pooling.MySQLConnectionPool(
         pool_name="health_portal_pool",
         pool_size=10,
@@ -23,7 +37,11 @@ def init_pool(app):
         password=app.config["MYSQL_PASSWORD"],
         database=app.config["MYSQL_DB"],
         autocommit=False,
+        ssl_ca=ca_path,
+        ssl_verify_cert=True,
+        ssl_verify_identity=True
     )
+
 
 
 def get_connection():
