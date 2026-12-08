@@ -358,46 +358,41 @@
 
   <!-- Map Legend -->
 
-  <div class="map-legend">
+  
+<div class="map-legend">
 
-    <div class="legend-item">
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#12875a;"></span>
+    Low Forecast Risk
+  </div>
 
-      <span
-        class="legend-dot"
-        style="background:#12875a;"
-      ></span>
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#f1c40f;"></span>
+    Medium Forecast Risk
+  </div>
 
-      Low Risk
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#e67e22;"></span>
+    High Forecast Risk
+  </div>
 
-    </div>
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#c0392b;"></span>
+    Critical Forecast Risk
+  </div>
 
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#9ca3af;"></span>
+    Insufficient Data
+  </div>
 
-    <div class="legend-item">
-
-      <span
-        class="legend-dot"
-        style="background:#e67e22;"
-      ></span>
-
-      Warning
-
-    </div>
-
-
-    <div class="legend-item">
-
-      <span
-        class="legend-dot"
-        style="background:#c0392b;"
-      ></span>
-
-      High Risk
-
-    </div>
-
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#3498db;"></span>
+    Monthly Nearby Warning
   </div>
 
 </div>
+
 
 
 
@@ -893,102 +888,265 @@
 <script>
 
 
-  /* ========================================================
-     KARNATAKA DISTRICT DATA FROM FLASK
-  ======================================================== */
+  
+/* ========================================================
+   KARNATAKA DISTRICT DATA FROM FLASK
+======================================================== */
 
-  const karnatakaDistricts =
+const karnatakaDistricts =
     {{ karnataka_districts | tojson }};
 
 
+/* ========================================================
+   HELPER FUNCTIONS
+======================================================== */
 
-  /* ========================================================
-     KARNATAKA INTERACTIVE MAP
-  ======================================================== */
+function normalizeDistrictName(name) {
+    return (name || "")
+        .toString()
+        .toLowerCase()
+        .replace(/district/g, "")
+        .replace(/[^a-z]/g, "")
+        .trim();
+}
 
-  const karnatakaMap = L.map(
-    "karnatakaMap"
-  ).setView(
+function escapeHTML(value) {
+    return String(value ?? "N/A").replace(/[&<>"']/g, function(char) {
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[char];
+    });
+}
+
+function getForecastColor(risk) {
+    switch ((risk || "").toUpperCase()) {
+        case "LOW":
+            return "#12875a";
+        case "MEDIUM":
+            return "#f1c40f";
+        case "HIGH":
+            return "#e67e22";
+        case "CRITICAL":
+            return "#c0392b";
+        default:
+            return "#95a5a6";
+    }
+}
+
+/* Create district lookup */
+
+const districtLookup = {};
+
+karnatakaDistricts.forEach(function(district) {
+    districtLookup[
+        normalizeDistrictName(district.district_name)
+    ] = district;
+});
+
+
+/* ========================================================
+   KARNATAKA INTERACTIVE MAP
+======================================================== */
+
+const karnatakaMap = L.map("karnatakaMap").setView(
     [15.3173, 75.7139],
     7
-  );
+);
 
 
+/* OpenStreetMap */
 
-  /* ========================================================
-     OPENSTREETMAP BASE LAYER
-  ======================================================== */
-
-  L.tileLayer(
+L.tileLayer(
     "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     {
-      maxZoom: 18,
-
-      attribution:
-        "&copy; OpenStreetMap contributors"
+        maxZoom: 18,
+        attribution: "&copy; OpenStreetMap contributors"
     }
-  ).addTo(karnatakaMap);
+).addTo(karnatakaMap);
 
 
+/* ========================================================
+   CREATE DISTRICT POPUP
+======================================================== */
 
-  /* ========================================================
-     LOAD KARNATAKA DISTRICT BOUNDARIES
-  ======================================================== */
+function createDistrictPopup(district) {
 
-  fetch(
-    "{{ url_for(
-      'static',
-      filename='map/karnataka_districts.geojson'
-    ) }}"
-  )
+    let popup = `
+        <div class="map-popup">
 
-  .then(
-    response => {
+            <h3>${escapeHTML(district.district_name)}</h3>
 
-      if (!response.ok) {
+            <hr>
 
-        throw new Error(
-          "GeoJSON file could not be loaded."
+            <strong>7-Day Random Forest Prediction</strong>
+    `;
+
+    if (district.prediction_available) {
+
+        const color = getForecastColor(
+            district.prediction_risk_level
         );
 
-      }
+        popup += `
+            <p>
+                <strong>Predicted Cases:</strong>
+                ${escapeHTML(district.predicted_cases)}
+            </p>
 
-      return response.json();
+            <p>
+                <strong>Historical Weekly Average:</strong>
+                ${escapeHTML(district.historical_average)}
+            </p>
 
+            <p>
+                <strong>Forecast Risk:</strong>
+                <span style="color:${color};font-weight:bold;">
+                    ${escapeHTML(district.prediction_risk_level)}
+                </span>
+            </p>
+
+            <p>
+                <strong>Successful Predictions:</strong>
+                ${escapeHTML(district.successful_predictions)}
+            </p>
+        `;
+
+        if (district.prediction_details &&
+            district.prediction_details.length > 0) {
+
+            popup += `
+                <hr>
+                <strong>Village-wise Predictions</strong>
+            `;
+
+            district.prediction_details.forEach(function(item) {
+
+                popup += `
+                    <p>
+                        <strong>Village:</strong>
+                        ${escapeHTML(item.village_name)}
+                        <br>
+
+                        <strong>Disease:</strong>
+                        ${escapeHTML(item.disease_name)}
+                        <br>
+
+                        <strong>Predicted Cases:</strong>
+                        ${escapeHTML(item.predicted_cases)}
+                    </p>
+                `;
+            });
+        }
+
+    } else {
+
+        popup += `
+            <p style="color:#7f8c8d;">
+                Insufficient data for 7-day prediction.
+            </p>
+        `;
     }
-  )
 
-  .then(
-    data => {
+    popup += `
+        <hr>
+        <strong>Monthly Monitoring Information</strong>
 
-      L.geoJSON(
-        data,
-        {
+        <p>
+            <strong>Monthly Risk:</strong>
+            ${escapeHTML(district.risk_level)}
+        </p>
 
-          style: {
+        <p>
+            <strong>Disease:</strong>
+            ${escapeHTML(district.disease_name || "N/A")}
+        </p>
 
-            color: "#0b4f8a",
+        <p>
+            <strong>Village:</strong>
+            ${escapeHTML(district.village_name || "N/A")}
+        </p>
 
-            weight: 1,
+        <p>
+            <strong>Monthly Cases:</strong>
+            ${escapeHTML(district.monthly_cases ?? 0)}
+        </p>
+    `;
 
-            fillColor: "#dceaf5",
+    if (district.risk_level === "WARNING") {
+        popup += `
+            <p>
+                <strong>Nearby Warning:</strong>
+                ${escapeHTML(district.source_district_name || "N/A")}
+            </p>
+        `;
+    }
 
-            fillOpacity: 0.35
+    popup += `</div>`;
 
-          },
-
-
-          onEachFeature:
-            function(
-              feature,
-              layer
-            ) {
-
-              const properties =
-                feature.properties || {};
+    return popup;
+}
 
 
-              const districtName = properties.DISTRICT ||
+/* ========================================================
+   LOAD KARNATAKA DISTRICT BOUNDARIES
+======================================================== */
+
+fetch(
+    "{{ url_for('static', filename='map/karnataka_districts.geojson') }}"
+)
+.then(function(response) {
+
+    if (!response.ok) {
+        throw new Error("GeoJSON file could not be loaded.");
+    }
+
+    return response.json();
+
+})
+.then(function(data) {
+
+    L.geoJSON(data, {
+
+        style: function(feature) {
+
+            const properties = feature.properties || {};
+
+            const name =
+                properties.DISTRICT ||
+                properties.district ||
+                properties.DISTRICT_NAME ||
+                properties.NAME ||
+                properties.name ||
+                properties.dtname ||
+                "";
+
+            const district = districtLookup[
+                normalizeDistrictName(name)
+            ];
+
+            const fillColor =
+                district && district.prediction_available
+                    ? getForecastColor(district.prediction_risk_level)
+                    : "#95a5a6";
+
+            return {
+                color: "#0b4f8a",
+                weight: 1,
+                fillColor: fillColor,
+                fillOpacity: 0.55
+            };
+        },
+
+        onEachFeature: function(feature, layer) {
+
+            const properties = feature.properties || {};
+
+            const name =
+                properties.DISTRICT ||
                 properties.district ||
                 properties.DISTRICT_NAME ||
                 properties.NAME ||
@@ -996,367 +1154,105 @@
                 properties.dtname ||
                 "Karnataka District";
 
+            const district = districtLookup[
+                normalizeDistrictName(name)
+            ];
 
-              layer.bindTooltip(
+            layer.bindTooltip(name, {
+                sticky: true
+            });
 
-                districtName,
-
-                {
-                  sticky: true
-                }
-
-              );
-
-
-              /*
-               * Highlight district boundary
-               * when mouse enters.
-               */
-
-              layer.on(
-                "mouseover",
-                function() {
-
-                  layer.setStyle({
-
-                    weight: 2,
-
-                    fillOpacity: 0.55
-
-                  });
-
-                }
-              );
-
-
-              /*
-               * Restore boundary when
-               * mouse leaves.
-               */
-
-              layer.on(
-                "mouseout",
-                function() {
-
-                  layer.setStyle({
-
-                    weight: 1,
-
-                    fillOpacity: 0.35
-
-                  });
-
-                }
-              );
-
+            if (district) {
+                layer.bindPopup(createDistrictPopup(district));
             }
 
+            layer.on("mouseover", function() {
+                layer.setStyle({
+                    weight: 2,
+                    fillOpacity: 0.8
+                });
+            });
+
+            layer.on("mouseout", function() {
+                layer.setStyle({
+                    weight: 1,
+                    fillOpacity: 0.55
+                });
+            });
         }
 
-      ).addTo(karnatakaMap);
+    }).addTo(karnatakaMap);
 
-    }
-  )
-
-  .catch(
-    error => {
-
-      console.error(
-        "Unable to load Karnataka GeoJSON:",
-        error
-      );
-
-    }
-  );
+})
+.catch(function(error) {
+    console.error("Unable to load Karnataka GeoJSON:", error);
+});
 
 
+/* ========================================================
+   ADD DISTRICT MARKERS
+======================================================== */
 
-  /* ========================================================
-     ADD DISTRICT MARKERS WITH AI RISK COLORS
-  ======================================================== */
+karnatakaDistricts.forEach(function(district) {
 
-  karnatakaDistricts.forEach(
-    function(district) {
-
-      /*
-       * Ignore districts without coordinates.
-       */
-
-      if (
+    if (
         district.latitude === null ||
         district.longitude === null
-      ) {
+    ) {
         return;
-      }
+    }
 
+    const latitude = parseFloat(district.latitude);
+    const longitude = parseFloat(district.longitude);
 
-      const latitude =
-        parseFloat(district.latitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        return;
+    }
 
+    let markerColor = "#95a5a6";
 
-      const longitude =
-        parseFloat(district.longitude);
+    let riskText = "INSUFFICIENT DATA";
 
+    if (district.prediction_available) {
 
-      /* ====================================================
-         DETERMINE MARKER COLOR
-      ==================================================== */
+        riskText = district.prediction_risk_level;
 
-      let markerColor = "#12875a";   // GREEN
-      let riskText = "LOW";
+        markerColor = getForecastColor(riskText);
 
+    } else if (district.risk_level === "WARNING") {
 
-      /*
-       * HIGH-RISK DISTRICT
-       */
-
-      if (district.risk_level === "HIGH") {
-
-        markerColor = "#c0392b";
-
-        riskText = "HIGH";
-
-      }
-
-
-      /*
-       * NEARBY DISTRICT WARNING
-       */
-
-      else if (district.risk_level === "WARNING") {
-
-        markerColor = "#e67e22";
-
-        riskText = "WARNING";
-
-      }
-
-
-      /* ====================================================
-         CREATE DISTRICT MARKER
-      ==================================================== */
-
-      const marker =
-        L.circleMarker(
-          [
-            latitude,
-            longitude
-          ],
-          {
-
-            radius:
-              district.risk_level === "HIGH"
-                ? 10
-                : 7,
-
-            color: markerColor,
-
-            fillColor: markerColor,
-
-            fillOpacity: 0.9,
-
-            weight: 2
-
-          }
-        );
-
-
-      /* ====================================================
-         CREATE POPUP CONTENT
-      ==================================================== */
-
-      let popupContent = `
-
-        <div class="map-popup">
-
-          <div class="map-popup-title">
-
-            ${district.district_name}
-
-          </div>
-
-          <div>
-
-            <strong>Risk Level:</strong>
-
-            <span
-              style="
-                color:${markerColor};
-                font-weight:bold;
-              "
-            >
-
-              ${riskText}
-
-            </span>
-
-          </div>
-
-      `;
-
-
-      /* ====================================================
-         HIGH-RISK INFORMATION
-      ==================================================== */
-
-      if (district.risk_level === "HIGH") {
-
-        popupContent += `
-
-          <div>
-
-            <strong>Disease:</strong>
-
-            ${district.disease_name || "N/A"}
-
-          </div>
-
-
-          <div>
-
-            <strong>Village:</strong>
-
-            ${district.village_name || "N/A"}
-
-          </div>
-
-
-          <div>
-
-            <strong>Cases this month:</strong>
-
-            ${district.monthly_cases}
-
-          </div>
-
-        `;
-
-      }
-
-
-      /* ====================================================
-         NEARBY WARNING INFORMATION
-      ==================================================== */
-
-      else if (
-        district.risk_level === "WARNING"
-      ) {
-
-        popupContent += `
-
-          <div>
-
-            <strong>Related Disease:</strong>
-
-            ${district.disease_name || "N/A"}
-
-          </div>
-
-
-          <div>
-
-            <strong>Cases in affected district:</strong>
-
-            ${district.monthly_cases}
-
-          </div>
-
-
-          <div>
-
-            <strong>Affected District:</strong>
-
-            ${district.source_district_name || "N/A"}
-
-          </div>
-
-        `;
-
-
-        if (
-          district.distance_km !== null &&
-          district.distance_km !== undefined
-        ) {
-
-          popupContent += `
-
-            <div>
-
-              <strong>Distance:</strong>
-
-              ${district.distance_km} km
-
-            </div>
-
-          `;
-
-        }
-
-      }
-
-
-      /* ====================================================
-         LOW-RISK INFORMATION
-      ==================================================== */
-
-      else {
-
-        popupContent += `
-
-          <div
-            style="
-              margin-top:4px;
-              color:#12875a;
-            "
-          >
-
-            No current AI risk warning
-
-          </div>
-
-        `;
-
-      }
-
-
-      popupContent += `
-
-        </div>
-
-      `;
-
-
-      /* ====================================================
-         ATTACH POPUP
-      ==================================================== */
-
-      marker.bindPopup(
-        popupContent
-      );
-
-
-      /* ====================================================
-         ADD MARKER TO MAP
-      ==================================================== */
-
-      marker.addTo(
-        karnatakaMap
-      );
+        markerColor = "#3498db";
+        riskText = "MONTHLY NEARBY WARNING";
 
     }
-  );
+
+    const marker = L.circleMarker(
+        [latitude, longitude],
+        {
+            radius: 8,
+            color: markerColor,
+            fillColor: markerColor,
+            fillOpacity: 0.9,
+            weight: 2
+        }
+    );
+
+    marker.bindPopup(createDistrictPopup(district));
+
+    marker.addTo(karnatakaMap);
+
+});
 
 
-  /* ========================================================
-     FIT MAP TO KARNATAKA
-  ======================================================== */
+/* ========================================================
+   FIT MAP TO KARNATAKA
+======================================================== */
 
-  karnatakaMap.fitBounds(
-    [
-      [11.5, 74.0],
-      [18.5, 78.7]
-    ]
-  );
+karnatakaMap.fitBounds([
+    [11.5, 74.0],
+    [18.5, 78.7]
+]);
+
 
 
 

@@ -2,6 +2,11 @@
 Application entry point.
 Uses the app-factory pattern for clean testability and modular blueprint registration.
 """
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from flask import Flask, render_template
 from flask_wtf import CSRFProtect
 from config import Config

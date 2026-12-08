@@ -684,6 +684,114 @@ def get_high_risk_village_predictions(district_id=None):
     return alerts
 
 
+
+def get_district_weekly_predictions():
+    """
+    Generate next-7-day Random Forest predictions for all
+    village + disease combinations and aggregate by district.
+
+    Risk thresholds are demonstration classifications,
+    not medically validated outbreak thresholds.
+    """
+
+    query = """
+        SELECT DISTINCT
+            dr.village_id,
+            v.village_name,
+            dist.district_id,
+            dist.district_name,
+            dr.disease_id,
+            d.disease_name
+        FROM disease_records dr
+        JOIN villages v
+            ON dr.village_id = v.village_id
+        JOIN blocks b
+            ON v.block_id = b.block_id
+        JOIN districts dist
+            ON b.district_id = dist.district_id
+        JOIN diseases d
+            ON dr.disease_id = d.disease_id
+        ORDER BY dist.district_name, v.village_name
+    """
+
+    combinations = execute_query(
+        query,
+        fetch_all=True
+    )
+
+    district_predictions = {}
+
+    for item in combinations:
+
+        result = predict_next_7_days(
+            village_id=item["village_id"],
+            disease_id=item["disease_id"]
+        )
+
+        # Skip combinations without enough historical data
+        if not result or not result.get("success"):
+            continue
+
+        district_id = item["district_id"]
+
+        if district_id not in district_predictions:
+            district_predictions[district_id] = {
+                "district_id": district_id,
+                "district_name": item["district_name"],
+                "predicted_cases": 0,
+                "historical_average": 0.0,
+                "successful_predictions": 0,
+                "details": []
+            }
+
+        district = district_predictions[district_id]
+
+        district["predicted_cases"] += result["predicted_cases"]
+        district["historical_average"] += result["historical_average"]
+        district["successful_predictions"] += 1
+
+        district["details"].append({
+            "village_name": item["village_name"],
+            "disease_name": item["disease_name"],
+            "predicted_cases": result["predicted_cases"],
+            "historical_average": result["historical_average"],
+            "weeks_available": result["weeks_available"]
+        })
+
+    # Assign district-level demonstration risk
+    for district in district_predictions.values():
+
+        predicted = district["predicted_cases"]
+        baseline = district["historical_average"]
+
+        if baseline <= 0:
+            if predicted > 0:
+                risk_level = "MEDIUM"
+            else:
+                risk_level = "LOW"
+
+        else:
+            ratio = predicted / baseline
+
+            if ratio > 2.0:
+                risk_level = "CRITICAL"
+            elif ratio > 1.5:
+                risk_level = "HIGH"
+            elif ratio > 1.0:
+                risk_level = "MEDIUM"
+            else:
+                risk_level = "LOW"
+
+        district["historical_average"] = round(
+            baseline, 2
+        )
+
+        district["risk_level"] = risk_level
+
+    return list(district_predictions.values())
+
+
+
 # ------------------------------------------------------------
 # 13. GET ALL AI ALERTS
 # ------------------------------------------------------------
